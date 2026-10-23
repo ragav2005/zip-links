@@ -9,6 +9,7 @@
 ![React Router](https://img.shields.io/badge/React_Router-7_SSR-CA4245?logo=reactrouter&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-0EA5E9?logo=tailwindcss&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white)
+![Azure](https://img.shields.io/badge/Deployed_on-Azure-0078D4)
 
 [**Live demo**](https://zip-links.vercel.app) · [Backend repo](https://github.com/ragav2005/zip-links-api) · [Quick start](#quick-start)
 
