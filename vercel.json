@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/((?!(?:__|(?:api|assets|auth|dashboard|geo-redirect|login|register|shorten)(?![A-Za-z0-9_-])))[A-Za-z0-9_-]+/?)",
-      "destination": "https://zip-links-api.lemonground-24ed832e.centralindia.azurecontainerapps.io/api/$1"
+      "destination": "https://ziplinks-api.greensea-114030a6.centralindia.azurecontainerapps.io/api/$1"
     }
   ]
 }
