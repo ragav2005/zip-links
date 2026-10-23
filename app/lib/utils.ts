@@ -33,7 +33,7 @@ export const validatePassword = (password: string) => {
   if (errors.length === 0) {
     return null;
   } else {
-    return `Password must contain atleast ${errors.join(", ")}.`;
+    return `Password must contain at least ${errors.join(", ")}.`;
   }
 };
 
@@ -42,8 +42,6 @@ export const normalizeUrl = (url: string): string => {
     let normalized = url.replace(/^https?:\/\//, "");
 
     normalized = normalized.split("/")[0];
-
-    normalized = normalized.split(":")[0];
 
     return normalized;
   } catch (error) {
@@ -76,18 +74,60 @@ export const getSiteConfig = () => {
   };
 };
 
+export const getShortUrl = (shortCode: string) => {
+  const { SITE_URL } = getSiteConfig();
+  const origin = /^https?:\/\//i.test(SITE_URL)
+    ? SITE_URL
+    : `https://${SITE_URL}`;
+
+  return `${origin.replace(/\/+$/, "")}/${shortCode}`;
+};
+
+export const getShortLabel = (shortCode: string) =>
+  `${normalizeUrl(getShortUrl(shortCode))}/${shortCode}`;
+
+export const toAbsoluteUrl = (url: string) =>
+  /^https?:\/\//i.test(url) ? url : `https://${url}`;
+
+export const toAlias = (value: string) =>
+  value.toLowerCase().replace(/[^a-z0-9-]/g, "");
+
+export const pluralize = (count: number, word: string) =>
+  `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
+
+export const formatTimeAgo = (date: string, now = Date.now()) => {
+  const minutes = Math.floor((now - new Date(date).getTime()) / 60000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${pluralize(hours, "hour")} ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${pluralize(days, "day")} ago`;
+  return new Date(date).toLocaleDateString([], {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+export const copyToClipboard = async (text: string, message: string) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success(message);
+    return true;
+  } catch {
+    toast.error("Could not copy the link. Please copy it manually.");
+    return false;
+  }
+};
+
 export const isValidUrl = (string: string) => {
   try {
     const trimmedUrl = string.trim();
 
     if (!trimmedUrl) return false;
 
-    const urlWithProtocol =
-      trimmedUrl.startsWith("http://") || trimmedUrl.startsWith("https://")
-        ? trimmedUrl
-        : `https://${trimmedUrl}`;
-
-    const urlObj = new URL(urlWithProtocol);
+    const urlObj = new URL(toAbsoluteUrl(trimmedUrl));
 
     if (
       !urlObj.hostname ||
@@ -107,24 +147,15 @@ export const isValidUrl = (string: string) => {
   }
 };
 
-const deviceColorMap: { [key: string]: string } = {
-  desktop: "#8b5cf6",
-  mobile: "#06b6d4",
-  tablet: "#10b981",
-  other: "#f59e0b",
-};
-
-export const getDeviceColor = (deviceName: string): string => {
-  return deviceColorMap[deviceName.toLowerCase()] || "#6b7280";
-};
-
 export const sortDeviceBreakdown = (
   devices: Array<{ name: string; value: number }>
 ) => {
   if (!devices || devices.length === 0) return devices;
 
   const others = devices.filter((d) => d.name.toLowerCase() === "others");
-  const nonOthers = devices.filter((d) => d.name.toLowerCase() !== "others");
+  const nonOthers = devices
+    .filter((d) => d.name.toLowerCase() !== "others")
+    .sort((a, b) => b.value - a.value);
 
   return [...nonOthers, ...others];
 };

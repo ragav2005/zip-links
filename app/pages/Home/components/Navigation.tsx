@@ -1,115 +1,107 @@
-import { Button } from "../../../components/ui/button";
-import { Link2, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, NavLink } from "react-router";
+import Logo from "~/components/Logo";
+import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 import { useAuth } from "~/stores/useAuth";
 import Profile from "./Profile";
 
+const pages = [
+  { to: "/shorten", label: "Links" },
+  { to: "/geo-redirect", label: "Geo links" },
+  { to: "/dashboard", label: "Dashboard" },
+];
+
 export const Navigation = () => {
-  const { user } = useAuth();
-  const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
+  const { user, isVerifying } = useAuth();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const closeMenu = () => setIsMenuOpen(false);
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-md border-b border-white/10">
-      <div className="container mx-auto px-4 pt-2">
-        <div className="flex items-center justify-between h-16">
-          <Link to="/">
-            <div className="flex items-center gap-4">
-              <div className="w-8 h-8 rounded-lg bg-gradient-primary flex items-center justify-center">
-                <Link2 className="h-5 w-5 text-white" />
-              </div>
-              <span className="text-xl font-bold text-foreground">
-                ZipLinks
-              </span>
-            </div>
-          </Link>
+    <header className="sticky top-0 z-40 border-b bg-background">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-4 sm:px-6">
+        <Link to="/" onClick={closeMenu} aria-label="ZipLinks home">
+          <Logo />
+        </Link>
 
-          {/* desktop */}
-          <div className="hidden md:flex items-center gap-8">
-            <Link
-              to="/dashboard"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Dashboard
-            </Link>
-            <Link
-              to="/shorten"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Shorten
-            </Link>
-            <Link
-              to="/geo-redirect"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Geo-Redirect
-            </Link>
-            {user?.id ? (
-              <Profile isMobile={false} />
-            ) : (
-              <Link to="/auth/signin">
-                <Button variant="gradient" size="sm" className="cursor-pointer">
-                  Sign In
-                </Button>
-              </Link>
-            )}
-          </div>
-
-          {/* mobile */}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="md:hidden"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-          >
-            {isMenuOpen ? (
-              <X className="h-5 w-5 text-white" />
-            ) : (
-              <Menu className="h-5 w-5 text-white" />
-            )}
-          </Button>
-        </div>
-
-        {isMenuOpen && (
-          <div className="md:hidden py-4 border-t border-white/10">
-            <div className="flex flex-col items-center gap-4">
-              <Link
-                to="/dashboard"
-                className="text-muted-foreground hover:text-foreground transition-colors"
+        {user && (
+          <nav aria-label="Main" className="hidden h-full gap-6 md:flex">
+            {pages.map(({ to, label }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  cn(
+                    "flex items-center border-y-2 border-transparent font-semibold text-muted-foreground hover:text-foreground",
+                    isActive && "border-b-primary text-foreground"
+                  )
+                }
               >
-                Dashboard
-              </Link>
-              <Link
-                to="/shorten"
-                className="text-muted-foreground hover:text-foreground transition-colors"
-              >
-                Shorten
-              </Link>
-              <Link
-                to="/geo-redirect"
-                className="text-muted-foreground hover:text-foreground transition-colors"
-              >
-                Geo-Redirect
-              </Link>
-              <div className="pt-2">
-                {user?.id ? (
-                  <Profile isMobile={true} />
-                ) : (
-                  <Link to="/auth/signin">
-                    <Button
-                      variant="gradient"
-                      size="sm"
-                      className="cursor-pointer"
-                    >
-                      Sign In
-                    </Button>
-                  </Link>
-                )}
-              </div>
-            </div>
-          </div>
+                {label}
+              </NavLink>
+            ))}
+          </nav>
         )}
+
+        <div className="ml-auto flex items-center gap-2">
+          {user ? (
+            <>
+              <Profile />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="md:hidden"
+                aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+                aria-expanded={isMenuOpen}
+                aria-controls="mobile-menu"
+                onClick={() => setIsMenuOpen(!isMenuOpen)}
+              >
+                {isMenuOpen ? (
+                  <X className="size-6" />
+                ) : (
+                  <Menu className="size-6" />
+                )}
+              </Button>
+            </>
+          ) : isVerifying ? (
+            <span className="size-10 rounded-full bg-accent" />
+          ) : (
+            <>
+              <Button asChild variant="ghost" size="sm">
+                <Link to="/auth/signin">Sign in</Link>
+              </Button>
+              <Button asChild size="sm" className="hidden sm:inline-flex">
+                <Link to="/auth/signup">Create account</Link>
+              </Button>
+            </>
+          )}
+        </div>
       </div>
-    </nav>
+
+      {user && isMenuOpen && (
+        <nav
+          id="mobile-menu"
+          aria-label="Main"
+          className="border-t px-4 py-2 md:hidden"
+        >
+          {pages.map(({ to, label }) => (
+            <NavLink
+              key={to}
+              to={to}
+              onClick={closeMenu}
+              className={({ isActive }) =>
+                cn(
+                  "flex h-12 items-center rounded-md px-3 text-lg font-semibold text-muted-foreground",
+                  isActive && "bg-secondary text-foreground"
+                )
+              }
+            >
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
+    </header>
   );
 };

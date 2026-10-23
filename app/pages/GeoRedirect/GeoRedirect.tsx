@@ -1,201 +1,107 @@
 import { useCallback, useEffect, useState } from "react";
-import { Navigation } from "../Home/components/Navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
-import { Globe, MapPin, Plus, BarChart3 } from "lucide-react";
-import GeoRuleCard from "./components/GeoRuleCard";
-import NewGeoRuleDialog from "./components/NewGeoRuleDialog";
+import AppLayout from "~/components/AppLayout";
+import LoadError from "~/components/LoadError";
+import { RowsSkeleton } from "~/components/Skeleton";
+import StatStrip from "~/components/StatStrip";
+import { toastError } from "~/lib/api";
+import { authRequest } from "~/stores/useAuth";
 import type ShortenedUrl from "~/types/ShortenedUrl";
-import { useAuth } from "~/stores/useAuth";
-import { getSiteConfig } from "~/lib/utils";
-import { GeoRuleCardSkeleton } from "./components/GeoRuleCardSkeleton";
-import { toast } from "sonner";
+import GeoLinkPanel from "./components/GeoLinkPanel";
+import NewGeoLinkDialog from "./components/NewGeoLinkDialog";
 
 interface Stats {
-  totalGeoClicks: string;
-  totalGeoRules: string;
+  totalGeoClicks: number;
+  totalGeoRules: number;
   countriesTargeted: string[];
 }
 
 const GeoRedirect = () => {
-  const { token } = useAuth();
-  const { API_BASE_URL } = getSiteConfig();
   const [stats, setStats] = useState<Stats | null>(null);
-  const [refreshFlag, setRefreshFlag] = useState(0);
-  const [geoRules, setGeoRules] = useState<ShortenedUrl[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [geoLinks, setGeoLinks] = useState<ShortenedUrl[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  const fetchGeoUrls = useCallback(async () => {
+  const fetchGeoLinks = useCallback(async () => {
     setIsLoading(true);
+    setLoadFailed(false);
     try {
-      const response = await fetch(`${API_BASE_URL}/api/url/get-geo-urls`, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-      const data = await response.json();
-      if (response.ok && data.success) {
-        setGeoRules(data.data);
-      } else {
-        throw new Error(data.message || "Error fetching urls");
-      }
-    } catch (err: Error | any) {
-      console.log("Error fetching urls : ", err);
-      toast.error(err.message || "Error fetching urls");
+      setGeoLinks(await authRequest<ShortenedUrl[]>("/api/url/get-geo-urls"));
+    } catch (err) {
+      setLoadFailed(true);
+      toastError(err, "Could not load your geo links");
     } finally {
       setIsLoading(false);
     }
   }, []);
 
-  const getStats = useCallback(async () => {
+  const fetchStats = useCallback(async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/dashboard/geo-stats`, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-      const data = await response.json();
-
-      if (response.ok && data) {
-        setStats(data.data);
-      } else {
-        throw new Error(data.message || "Failed to fetch stats.");
-      }
-    } catch (error: Error | any) {
-      toast.error(error.message || "Failed to load stats.");
-      console.error("Error fetching stats:", error);
+      setStats(await authRequest<Stats>("/api/dashboard/geo-stats"));
+    } catch (err) {
+      setStats(null);
+      toastError(err, "Could not load your geo stats");
     }
   }, []);
 
   useEffect(() => {
-    fetchGeoUrls();
-    getStats();
-  }, [fetchGeoUrls]);
-
-  useEffect(() => {
-    getStats();
-  }, [refreshFlag]);
+    fetchGeoLinks();
+    fetchStats();
+  }, [fetchGeoLinks, fetchStats]);
 
   return (
-    <div className="min-h-screen bg-gradient-bg">
-      <Navigation />
-
-      <div className="container mx-auto px-4 pt-24 pb-12">
-        <div className="max-w-6xl mx-auto space-y-8">
-          {/* header */}
-          <div className="text-center space-y-4">
-            <h1 className="text-4xl md:text-5xl font-bold bg-gradient-primary bg-clip-text text-transparent">
-              Geo-Aware Redirects
-            </h1>
-            <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
-              Create intelligent links that redirect users to different
-              destinations based on their geographic location
-            </p>
-          </div>
-
-          <div className="flex flex-col space-y-18">
-            {/* stats */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <Card className="border-0 bg-white/5 backdrop-blur-sm">
-                <CardContent className="p-6 text-center">
-                  <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center mx-auto mb-4">
-                    <Globe className="h-6 w-6 text-primary" />
-                  </div>
-                  <h3 className="text-2xl font-bold text-foreground">
-                    {stats?.totalGeoRules ?? 0}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">Geo-Rules</p>
-                </CardContent>
-              </Card>
-
-              <Card className="border-0 bg-white/5 backdrop-blur-sm">
-                <CardContent className="p-6 text-center">
-                  <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center mx-auto mb-4">
-                    <MapPin className="h-6 w-6 text-primary" />
-                  </div>
-                  <h3 className="text-2xl font-bold text-foreground">
-                    {stats?.countriesTargeted.length ?? 0}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Countries Targeted
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="border-0 bg-white/5 backdrop-blur-sm">
-                <CardContent className="p-6 text-center">
-                  <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center mx-auto mb-4">
-                    <BarChart3 className="h-6 w-6 text-primary" />
-                  </div>
-                  <h3 className="text-2xl font-bold text-foreground">
-                    {stats?.totalGeoClicks ?? 0}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    Total Geo-Clicks
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* rules grid */}
-            <div className="space-y-6">
-              <div className="mx-auto w-[90%] flex items-center justify-between">
-                <div>
-                  <h2 className="text-lg md:text-xl lg:text-3xl font-bold bg-gradient-primary bg-clip-text text-transparent">
-                    Geo-Redirect Rules
-                  </h2>
-                  <p className="text-muted-foreground mt-2 text-md md:text-lg lg:text-xl">
-                    Manage your location-based Redirects
-                  </p>
-                </div>
-                <NewGeoRuleDialog
-                  setGeoRules={setGeoRules}
-                  setRefreshFlag={setRefreshFlag}
-                />
-              </div>
-
-              <div className="space-y-6">
-                {isLoading ? (
-                  <GeoRuleCardSkeleton />
-                ) : geoRules.length === 0 ? (
-                  // empty state
-                  <Card className="border-0 bg-white/5 backdrop-blur-sm">
-                    <CardContent className="p-12 text-center">
-                      <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-6">
-                        <Globe className="h-8 w-8 text-primary" />
-                      </div>
-                      <h3 className="text-xl font-semibold text-foreground mb-2">
-                        No Geo-Redirect Rules Yet
-                      </h3>
-                      <p className="text-muted-foreground mb-6 max-w-md mx-auto">
-                        Create your first geo-redirect rule to start directing
-                        users to different destinations based on their location.
-                      </p>
-                      <NewGeoRuleDialog
-                        setGeoRules={setGeoRules}
-                        setRefreshFlag={setRefreshFlag}
-                      />
-                    </CardContent>
-                  </Card>
-                ) : (
-                  geoRules.map((rule) => (
-                    <GeoRuleCard
-                      key={rule._id}
-                      rule={rule}
-                      setGeoRules={setGeoRules}
-                      setRefreshFlag={setRefreshFlag}
-                    />
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
+    <AppLayout
+      title="Geo links"
+      description="One short link that opens a different page in each country."
+      action={
+        <NewGeoLinkDialog setGeoLinks={setGeoLinks} onChange={fetchStats} />
+      }
+    >
+      {isLoading ? (
+        <RowsSkeleton />
+      ) : loadFailed ? (
+        <LoadError
+          title="We could not load your geo links"
+          onRetry={() => {
+            fetchGeoLinks();
+            fetchStats();
+          }}
+        />
+      ) : geoLinks.length === 0 ? (
+        <div className="rounded-md border border-dashed border-input px-5 py-10">
+          <h2 className="text-xl font-bold">No geo links yet</h2>
+          <p className="mt-2 max-w-xl text-muted-foreground">
+            Create one with a default page, then add the countries that should
+            go somewhere else.
+          </p>
         </div>
-      </div>
-    </div>
+      ) : (
+        <>
+          <StatStrip
+            stats={[
+              {
+                label: "Clicks sent to a country page",
+                value: stats?.totalGeoClicks.toLocaleString() ?? "–",
+              },
+              {
+                label: "Countries",
+                value: stats?.countriesTargeted.length ?? "–",
+              },
+              { label: "Country rules", value: stats?.totalGeoRules ?? "–" },
+            ]}
+          />
+          <section aria-label="Your geo links" className="space-y-6">
+            {geoLinks.map((link) => (
+              <GeoLinkPanel
+                key={link._id}
+                link={link}
+                setGeoLinks={setGeoLinks}
+                onChange={fetchStats}
+              />
+            ))}
+          </section>
+        </>
+      )}
+    </AppLayout>
   );
 };
 

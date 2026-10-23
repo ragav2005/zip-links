@@ -3,8 +3,11 @@ import ProtectedRoute from "~/components/ProtectedRoute";
 import type { Route } from "../+types/root";
 export function meta({}: Route.MetaArgs) {
   return [
-    { title: "ZipLinks" },
-    { name: "description", content: "Shorten Your Links!" },
+    { title: "Dashboard | ZipLinks" },
+    {
+      name: "description",
+      content: "Clicks, countries and devices for your links.",
+    },
   ];
 }
 

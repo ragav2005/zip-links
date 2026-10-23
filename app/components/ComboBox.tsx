@@ -17,33 +17,35 @@ import {
 } from "~/components/ui/popover";
 
 interface Props {
+  id?: string;
   value: string;
   setValue: React.Dispatch<React.SetStateAction<string>>;
   options: { code: string; name: string }[];
 }
 
-export function Combobox({ value, setValue, options }: Props) {
+export function Combobox({ id, value, setValue, options }: Props) {
   const [open, setOpen] = useState(false);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className="w-full justify-between h-11 sm:h-10"
+          className="w-full justify-between bg-background px-3 font-normal"
         >
           <span className="truncate text-left flex-1 min-w-0">
             {value
               ? options.find((option) => option.name === value)?.name
-              : "Select country..."}
+              : "Choose a country"}
           </span>
           <ChevronsUpDown className="opacity-50 ml-2 shrink-0" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[280px] sm:w-[320px] md:w-[400px] p-0 overscroll-contain"
+        className="w-(--radix-popover-trigger-width) p-0 overscroll-contain"
         onWheel={(e) => e.stopPropagation()}
         side="bottom"
         sideOffset={8}
@@ -51,9 +53,9 @@ export function Combobox({ value, setValue, options }: Props) {
         alignOffset={0}
       >
         <Command>
-          <CommandInput placeholder="Search countries..." className="h-9" />
+          <CommandInput placeholder="Search countries" className="h-9" />
           <CommandList className="max-h-40 sm:max-h-48 md:max-h-60 overflow-y-auto overscroll-contain scroll-smooth relative z-10">
-            <CommandEmpty>No countries found.</CommandEmpty>
+            <CommandEmpty>No country matches that.</CommandEmpty>
             <CommandGroup>
               {options.map((option) => (
                 <CommandItem

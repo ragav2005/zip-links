@@ -4,8 +4,11 @@ import type { Route } from "../+types/root";
 
 export function meta({}: Route.MetaArgs) {
   return [
-    { title: "ZipLinks" },
-    { name: "description", content: "Shorten Your Links!" },
+    { title: "Links | ZipLinks" },
+    {
+      name: "description",
+      content: "Create and manage your short links.",
+    },
   ];
 }
 

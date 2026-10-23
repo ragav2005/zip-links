@@ -2,7 +2,21 @@ import { create } from "zustand";
 import type User from "~/types/user";
 import { toast } from "sonner";
 import { devtools } from "zustand/middleware";
-import { getSiteConfig } from "~/lib/utils";
+import { apiRequest, isUnauthorized, type ApiOptions } from "~/lib/api";
+
+interface RawUser {
+  _id: string;
+  email: string;
+  name: string;
+  avatar?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+interface AuthResponse {
+  token: string;
+  user: RawUser;
+}
 
 interface AuthState {
   user: User | null;
@@ -11,109 +25,39 @@ interface AuthState {
   signUp: (name: string, email: string, password: string) => Promise<boolean>;
   verifyToken: (token: string) => Promise<boolean>;
   updateUser: (updates: Partial<User>) => void;
+  expireSession: (token: string) => void;
   logOut: () => void;
   isLoading: boolean;
   isVerifying: boolean;
+  verifyFailed: boolean;
   error: string | null;
 }
-const { API_BASE_URL } = getSiteConfig();
+
+const toUser = (rawUser: RawUser): User => ({
+  id: rawUser._id,
+  email: rawUser.email,
+  name: rawUser.name,
+  avatar: rawUser.avatar || "",
+  createdAt: rawUser.createdAt,
+  updatedAt: rawUser.updatedAt,
+});
 
 export const useAuth = create<AuthState>()(
-  devtools((set) => ({
-    user: null,
-    token:
-      typeof window !== "undefined" ? localStorage.getItem("authToken") : null,
-    isLoading: false,
-    isVerifying: false,
-    error: null,
-
-    signIn: async (email: string, password: string): Promise<boolean> => {
-      set({ isLoading: true, error: null });
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/auth/sign-in`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ email, password }),
-        });
-
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Failed to sign in");
-
-        const { token, user: rawUser } = data.data;
-
-        const user: User = {
-          id: rawUser._id,
-          email: rawUser.email,
-          name: rawUser.name,
-          avatar: rawUser.avatar || "",
-          createdAt: rawUser.createdAt,
-          updatedAt: rawUser.updatedAt,
-        };
-
-        set({
-          user,
-          token,
-          isLoading: false,
-          error: null,
-        });
-
-        localStorage.setItem("authToken", token);
-
-        toast.success("Logged In successfully!");
-        return true;
-      } catch (err: Error | any) {
-        console.error(err);
-        toast.error(err.message);
-        set({ error: err.message });
-        return false;
-      } finally {
-        set({ isLoading: false });
-      }
-    },
-
-    signUp: async (
-      name: string,
-      email: string,
-      password: string
+  devtools((set, get) => {
+    const authenticate = async (
+      path: string,
+      body: Record<string, string>,
+      successMessage: string
     ): Promise<boolean> => {
       set({ isLoading: true, error: null });
-
       try {
-        const response = await fetch(`${API_BASE_URL}/api/auth/sign-up`, {
+        const { token, user } = await apiRequest<AuthResponse>(path, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ name, email, password }),
+          body,
         });
-
-        const data = await response.json();
-
-        if (!response.ok) throw new Error(data.error || "Failed to sign up");
-
-        const { token, user: rawUser } = data.data;
-
-        const user: User = {
-          id: rawUser._id,
-          email: rawUser.email,
-          name: rawUser.name,
-          avatar: rawUser.avatar || "",
-          createdAt: rawUser.createdAt,
-          updatedAt: rawUser.updatedAt,
-        };
-
-        set({
-          user,
-          token,
-          isLoading: false,
-          error: null,
-        });
-
         localStorage.setItem("authToken", token);
-
-        toast.success("Account created successfully!");
+        set({ user: toUser(user), token, verifyFailed: false });
+        toast.success(successMessage);
         return true;
       } catch (err: Error | any) {
         console.error(err);
@@ -123,84 +67,97 @@ export const useAuth = create<AuthState>()(
       } finally {
         set({ isLoading: false });
       }
-    },
+    };
 
-    verifyToken: async (token: string): Promise<boolean> => {
-      set({ isVerifying: true, error: null });
+    return {
+      user: null,
+      token:
+        typeof window !== "undefined"
+          ? localStorage.getItem("authToken")
+          : null,
+      isLoading: false,
+      isVerifying: false,
+      verifyFailed: false,
+      error: null,
 
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/user/verify-token`, {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        });
+      signIn: (email, password) =>
+        authenticate(
+          "/api/auth/sign-in",
+          { email, password },
+          "Logged In successfully!"
+        ),
 
-        const data = await response.json();
+      signUp: (name, email, password) =>
+        authenticate(
+          "/api/auth/sign-up",
+          { name, email, password },
+          "Account created successfully!"
+        ),
 
-        if (response.ok && data.success) {
-          const rawUser = data.data;
-
-          const user: User = {
-            id: rawUser._id,
-            email: rawUser.email,
-            name: rawUser.name,
-            avatar: rawUser.avatar || "",
-            createdAt: rawUser.createdAt,
-            updatedAt: rawUser.updatedAt,
-          };
-
-          set({
-            user,
+      verifyToken: async (token) => {
+        set({ isVerifying: true, verifyFailed: false, error: null });
+        try {
+          const rawUser = await apiRequest<RawUser>("/api/user/verify-token", {
             token,
-            isVerifying: false,
-            error: null,
           });
-
+          if (get().token !== token) return false;
+          set({ user: toUser(rawUser) });
           return true;
-        } else if (
-          (response.status === 401 &&
-            data.message === "Invalid token (user not found)") ||
-          "Expired token" ||
-          "Invalid token signature"
-        ) {
-          set({
-            user: null,
-            token: null,
-            isVerifying: false,
-            error: "Session expired. Please sign in again.",
-          });
-          localStorage.removeItem("authToken");
-          toast.error("Session expired. Please sign in again.");
+        } catch (err: Error | any) {
+          console.error("Token verification error:", err);
+          if (isUnauthorized(err)) {
+            get().expireSession(token);
+          } else if (get().token === token) {
+            set({ verifyFailed: true, error: err.message });
+          }
           return false;
-        } else {
-          throw new Error(data.message || "Token verification failed");
+        } finally {
+          set({ isVerifying: false });
         }
-      } catch (err: Error | any) {
-        console.error("Token verification error:", err);
+      },
+
+      updateUser: (updates) => {
+        set((state) => ({
+          user: state.user ? { ...state.user, ...updates } : null,
+        }));
+      },
+
+      expireSession: (token) => {
+        if (get().token !== token) return;
+        localStorage.removeItem("authToken");
         set({
           user: null,
           token: null,
-          isVerifying: false,
-          error: err.message,
+          verifyFailed: false,
+          error: "Session expired. Please sign in again.",
         });
+        toast.error("Session expired. Please sign in again.");
+      },
+
+      logOut: () => {
         localStorage.removeItem("authToken");
-        toast.error("Authentication failed. Please sign in again.");
-        return false;
-      }
-    },
-
-    updateUser: (updates: Partial<User>) => {
-      set((state) => ({
-        user: state.user ? { ...state.user, ...updates } : null,
-      }));
-    },
-
-    logOut: () => {
-      set({ user: null, token: null, isLoading: false, error: null });
-      localStorage.removeItem("authToken");
-      toast.success("Logged out successfully");
-    },
-  }))
+        set({
+          user: null,
+          token: null,
+          isLoading: false,
+          verifyFailed: false,
+          error: null,
+        });
+        toast.success("Logged out successfully");
+      },
+    };
+  })
 );
+
+export const authRequest = async <T>(
+  path: string,
+  options: Omit<ApiOptions, "token"> = {}
+): Promise<T> => {
+  const { token, expireSession } = useAuth.getState();
+  try {
+    return await apiRequest<T>(path, { ...options, token });
+  } catch (error) {
+    if (token && isUnauthorized(error)) expireSession(token);
+    throw error;
+  }
+};

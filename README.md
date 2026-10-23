@@ -1,187 +1,115 @@
+<div align="center">
+
 # ZipLinks
 
-A modern, full-stack URL shortener application built with React 19, TypeScript, and React Router 7. Features authentication, analytics dashboard, and geo-aware redirects.
+**A URL shortener where one link can open a different page in each country.**
+
+![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React Router](https://img.shields.io/badge/React_Router-7_SSR-CA4245?logo=reactrouter&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-0EA5E9?logo=tailwindcss&logoColor=white)
+![Vercel](https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white)
+
+[**Live demo**](https://zip-links.vercel.app) · [Backend repo](https://github.com/ragav2005/zip-links-api) · [Quick start](#quick-start)
+
+<br>
+
+<img src="docs/home.png" alt="ZipLinks home page with a signpost pointing visitors from India, Germany and everywhere else to different stores" width="900">
+
+</div>
+
+## About
+
+Share one short link, and visitors from India can land on your `.in` store, visitors from Germany on your `.de` store, and everyone else on your `.com`. A dashboard shows how many people clicked, from which countries and on which devices.
+
+I built it as a full-stack project. This repo is the server-rendered React frontend, and the Express and MongoDB API is in [zip-links-api](https://github.com/ragav2005/zip-links-api).
 
 ## Features
 
-- **URL Shortening**: Create short, custom aliases for long URLs
-- **Authentication**: Secure user registration and login system
-- **Analytics Dashboard**: Comprehensive statistics and click tracking
-- **Geo-Aware Redirects**: Location-based URL redirection with country-specific rules
-- **Responsive Design**: Mobile-first design with glass morphism UI
-- **Real-time Analytics**: Device breakdown, geographic distribution, and activity feeds
-- **Protected Routes**: Secure access control for authenticated users
+- **Short links** with a custom name or a generated code
+- **Geo links** with a separate destination per country and a default for everyone else
+- **Analytics** for clicks, unique visitors, devices, countries and top links
+- **Accounts** with sign-up, protected pages and an editable profile
+- **Responsive dark interface** that works from phones to desktops
 
-## Tech Stack
+| Geo links | Dashboard |
+| :---: | :---: |
+| ![A geo link with separate pages for India, Germany and Japan](docs/geo-links.png) | ![Dashboard with click trends and a device breakdown](docs/dashboard.png) |
 
-### Frontend
+<p align="center"><sub>Screenshots use sample data.</sub></p>
 
-- **React 19** - Modern React with concurrent features
-- **TypeScript** - Type-safe development
-- **React Router 7** - Client-side routing and data loading
-- **Tailwind CSS v4** - Utility-first CSS framework
-- **Zustand** - Lightweight state management
-- **Recharts** - Data visualization library
-- **ShadCN UI** - Modern component library
-- **Sonner** - Toast notifications
+## Highlights
 
-### Build Tools
+- **Redirects don't wait for analytics.** The API sends the visitor on first and records the click in the background. If the country lookup takes longer than 2 seconds, geo links fall back to the default page.
+- **Pages and short links share one domain.** A single routing pattern in `vercel.json` separates `/dashboard` from `/my-link`. The dev server reuses it, and the build fails if a new page could be mistaken for a short link.
+- **Nothing gets lost at sign-in.** A link pasted on the home page is still there after creating an account, and signing in returns you to the page you wanted.
+- **Failures are handled in one place.** A shared API client covers expired sessions, network errors and server messages, and every data page has loading, empty and retry states.
 
-- **Vite** - Fast build tool and development server
-- **ESLint** - Code linting
-- **TypeScript** - Type checking
+## Tech stack
 
-## Getting Started
+| Area | Technology |
+| --- | --- |
+| Frontend | React 19, TypeScript, React Router 7 with server-side rendering |
+| Styling | Tailwind CSS 4, shadcn/ui, Radix UI |
+| State and charts | Zustand, Recharts |
+| Backend | Node.js, Express 5, MongoDB, JWT ([separate repo](https://github.com/ragav2005/zip-links-api)) |
+| Hosting | Vercel (frontend), Azure Container Apps (API) |
 
-### Prerequisites
+## Quick start
 
-- Node.js 20 or higher
-- npm or yarn package manager
-
-### Installation
-
-1. Clone the repository:
+You need Node.js 20.19 or newer and the [API](https://github.com/ragav2005/zip-links-api#quick-start) running on port 5500.
 
 ```bash
-git clone <repository-url>
-cd ziplinks
-```
-
-2. Install dependencies:
-
-```bash
+git clone https://github.com/ragav2005/zip-links.git
+cd zip-links
 npm install
-```
-
-3. Create environment file:
-
-```bash
 cp .env.example .env
-```
-
-4. Configure environment variables in `.env`:
-
-```env
-VITE_NODE_URI=http://backend.url
-VITE_SITE_URL=http://site.url
-```
-
-## Development
-
-Start the development server:
-
-```bash
 npm run dev
 ```
 
-The application will be available at `http://localhost:5173`.
+Open `http://localhost:5173`.
 
-### Available Scripts
+| Variable | Description |
+| --- | --- |
+| `VITE_NODE_URI` | Address of the API |
+| `VITE_SITE_URL` | Address of this site, used to build short links |
 
-- `npm run dev` - Start development server with hot reload
-- `npm run build` - Create production build
-- `npm run start` - Start production server
-- `npm run typecheck` - Run TypeScript type checking
+| Script | Purpose |
+| --- | --- |
+| `npm run dev` | Start with hot reload |
+| `npm run build` | Create a production build |
+| `npm start` | Serve the production build |
+| `npm run typecheck` | Check types |
 
-## Environment Variables
-
-| Variable        | Description              | Default                 |
-| --------------- | ------------------------ | ----------------------- |
-| `VITE_NODE_URI` | Backend API base URL     | `http://localhost:5500` |
-| `VITE_SITE_URL` | Frontend application URL | `http://localhost:5173` |
-
-## Project Structure
+## Project structure
 
 ```
-ziplinks/
-├── app/
-│   ├── components/          # Reusable UI components
-│   ├── pages/              # Page components
-│   │   ├── Dashboard/      # Analytics dashboard
-│   │   ├── GeoRedirect/    # Geo-aware redirects
-│   │   └── shorten/        # URL shortening
-│   ├── routes/             # Route definitions
-│   ├── stores/             # Zustand state management
-│   ├── types/              # TypeScript type definitions
-│   └── utils/              # Utility functions
-├── public/                 # Static assets
-├── build/                  # Production build output
-├── Dockerfile              # Docker configuration
-├── package.json            # Dependencies and scripts
-├── tsconfig.json           # TypeScript configuration
-└── vite.config.ts          # Vite build configuration
+app/
+├── components/   # Shared UI
+├── lib/          # API client and helpers
+├── pages/        # Home, sign in, sign up, links, geo links, dashboard
+├── routes/       # Route modules and page titles
+├── stores/       # Auth state
+└── types/        # Shared types
 ```
 
-## Building for Production
+<details>
+<summary><strong>Deploying your own copy</strong></summary>
 
-Create a production build:
+<br>
 
-```bash
-npm run build
-```
+1. Set `VITE_NODE_URI` and `VITE_SITE_URL` before building. They are built into the app, and the build stops if one is missing.
+2. In `vercel.json`, change `destination` to your own API address.
+3. Add your site address to `CORS_ORIGINS` in the API.
 
-This will generate optimized files in the `build/` directory.
+When you add a top-level page, add its name to the reserved words in `vercel.json` and in the API's `config/validators.js`.
 
-## Deployment
+A `Dockerfile` is included for running the app elsewhere. Short links rely on the rewrite in `vercel.json`, so another host needs an equivalent rule.
 
-### Docker Deployment
+</details>
 
-Build and run with Docker:
+---
 
-```bash
-# Build the image
-docker build -t ziplinks .
-
-# Run the container
-docker run -p 3000:3000 ziplinks
-```
-
-### Manual Deployment
-
-1. Build the application:
-
-```bash
-npm run build
-```
-
-2. Start the production server:
-
-```bash
-npm run start
-```
-
-The application will be available on port 3000.
-
-### Environment Configuration
-
-Ensure the following environment variables are set in production:
-
-- `VITE_NODE_URI` - Point to your production API
-- `VITE_SITE_URL` - Your production domain
-
-## API Integration
-
-The application integrates with a backend API for:
-
-- User authentication (`/api/auth`)
-- URL management (`/api/url`)
-- Analytics data (`/api/dashboard`)
-- User profile (`/api/user`)
-
-All API calls include proper error handling and loading states.
-
-## Security Features
-
-- JWT token-based authentication
-- Protected routes with automatic redirects
-- Secure token storage in localStorage
-- Automatic token verification on app load
-- Secure API communication with Bearer tokens
-
-## Performance
-
-- Server-side rendering with React Router
-- Code splitting and lazy loading
-- Optimized bundle sizes
-- Efficient state management
-- Responsive images and assets
+<p align="center">
+  Built by <a href="https://github.com/ragav2005">ragav2005</a>
+</p>

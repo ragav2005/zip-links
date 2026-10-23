@@ -1,5 +1,5 @@
 import React from "react";
-import { LogOut, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,10 +11,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "~/components/ui/alert-dialog";
-import { useAuth } from "~/stores/useAuth";
 import { Button } from "~/components/ui/button";
 
 interface Props {
+  label?: string;
+  title: string;
+  description: string;
   handleDelete: (id: string) => void;
   id: string;
   isDeleting: boolean;
@@ -23,6 +25,9 @@ interface Props {
 }
 
 const DeleteDialog = ({
+  label = "Delete link",
+  title,
+  description,
   handleDelete,
   id,
   isDeleting,
@@ -34,27 +39,28 @@ const DeleteDialog = ({
       <AlertDialogTrigger asChild>
         <Button
           variant="ghost"
-          className="h-8 w-8 px-3 text-red-400 bg-destructive/30 hover:text-red-500 cursor-pointer hover:bg-destructive/20 border border-destructive/20 "
+          size="icon"
+          aria-label={label}
+          className="hover:text-danger"
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            Are you sure you want to delete this rule?
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            This action cannot be undone. The rule will be permanently removed.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="cursor-pointer">
+          <AlertDialogCancel>
             Cancel
           </AlertDialogCancel>
           <AlertDialogAction
-            onClick={() => handleDelete(id)}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
+            onClick={(e) => {
+              e.preventDefault();
+              handleDelete(id);
+            }}
+            className="bg-destructive hover:bg-destructive-hover"
             disabled={isDeleting}
           >
             {isDeleting ? "Deleting..." : "Delete"}

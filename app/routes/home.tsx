@@ -3,8 +3,11 @@ import type { Route } from "./+types/home";
 
 export function meta({}: Route.MetaArgs) {
   return [
-    { title: "ZipLinks" },
-    { name: "description", content: "Shorten Your Links!" },
+    { title: "ZipLinks | One link, a different page for each country" },
+    {
+      name: "description",
+      content: "Shorten links and send visitors in each country to a different page.",
+    },
   ];
 }
 

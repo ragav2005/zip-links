@@ -1,5 +1,6 @@
+import LoadError from "~/components/LoadError";
 import { useAuth } from "~/stores/useAuth";
-import { Navigate } from "react-router";
+import { Navigate, useLocation } from "react-router";
 import { useEffect, useState } from "react";
 
 interface ProtectedRouteProps {
@@ -7,7 +8,12 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
-  const { user, token, isVerifying } = useAuth();
+  const { user, token, isVerifying, verifyFailed, verifyToken } = useAuth();
+  const location = useLocation();
+  const [signInState] = useState(() => ({
+    ...location.state,
+    from: location.pathname,
+  }));
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
@@ -16,19 +22,29 @@ const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
     }
   }, [isVerifying]);
 
-  if (isVerifying || !isReady) {
+  if (isReady && !isVerifying && token && !user && verifyFailed) {
     return (
-      <div className="min-h-screen bg-gradient-bg flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <div className="w-12 h-12 rounded-full bg-primary/20 animate-pulse mx-auto" />
-          <p className="text-muted-foreground">Loading...</p>
-        </div>
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <LoadError
+          title="We could not load your account"
+          onRetry={() => verifyToken(token)}
+        />
+      </div>
+    );
+  }
+
+  if (isVerifying || !isReady || (token && !user)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <p role="status" className="text-lg text-muted-foreground">
+          Loading your account...
+        </p>
       </div>
     );
   }
 
   if (!token || !user) {
-    return <Navigate to="/auth/signin" replace />;
+    return <Navigate to="/auth/signin" replace state={signInState} />;
   }
 
   return <>{children}</>;

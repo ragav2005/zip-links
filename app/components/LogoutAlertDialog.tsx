@@ -1,4 +1,3 @@
-import React from "react";
 import { LogOut } from "lucide-react";
 import {
   AlertDialog,
@@ -33,19 +32,18 @@ const LogoutAlertDialog = () => {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Are you sure you want to log out?</AlertDialogTitle>
+          <AlertDialogTitle>Log out?</AlertDialogTitle>
           <AlertDialogDescription>
-            You will be signed out of your account and redirected to the home
-            page. Any unsaved changes will be lost.
+            Your links keep working while you are logged out.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="cursor-pointer">
+          <AlertDialogCancel>
             Cancel
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={handleLogout}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
+            className="bg-destructive hover:bg-destructive-hover"
           >
             Log out
           </AlertDialogAction>

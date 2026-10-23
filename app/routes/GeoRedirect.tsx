@@ -3,8 +3,11 @@ import GeoRedirectPage from "~/pages/GeoRedirect/GeoRedirect";
 import ProtectedRoute from "~/components/ProtectedRoute";
 export function meta({}: Route.MetaArgs) {
   return [
-    { title: "ZipLinks" },
-    { name: "description", content: "Shorten Your Links!" },
+    { title: "Geo links | ZipLinks" },
+    {
+      name: "description",
+      content: "Send visitors to a different page for each country.",
+    },
   ];
 }
 

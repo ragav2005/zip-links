@@ -1,174 +1,91 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router";
+import AuthLayout from "~/components/AuthLayout";
+import Field, { describeField } from "~/components/Field";
+import PasswordInput from "~/components/PasswordInput";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card";
-import { Link2, ArrowLeft, Eye, EyeOff } from "lucide-react";
-import { useAuth } from "~/stores/useAuth";
-import { toast } from "sonner";
+import { goToApp } from "~/lib/authRedirect";
 import { validateEmail, validatePassword } from "~/lib/utils";
+import { useAuth } from "~/stores/useAuth";
+
+interface Errors {
+  name?: string;
+  email?: string;
+  password?: string;
+}
+
+const getNameError = (name: string) => {
+  const { length } = name.trim();
+  if (length < 2) return "enter at least 2 characters";
+  if (length > 50) return "use 50 characters or fewer";
+};
 
 const SignUp = () => {
   const { signUp, isLoading } = useAuth();
   const navigate = useNavigate();
-  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-  const [formData, setFormData] = useState({
-    fullName: "",
-    email: "",
-    password: "",
-  });
+  const { state } = useLocation();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<Errors>({});
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const nextErrors: Errors = {
+      name: getNameError(name),
+      email: validateEmail(email) ? undefined : "enter a valid email address",
+      password: validatePassword(password) ?? undefined,
+    };
+    setErrors(nextErrors);
+    if (Object.values(nextErrors).some(Boolean)) return;
 
-    if (formData.fullName.trim() === "") {
-      toast.warning("Full name cannot be empty");
-      return;
-    } else if (formData.fullName.length < 2) {
-      toast.warning("Full name must be at least 2 characters long");
-      return;
-    } else if (formData.fullName.length > 50) {
-      toast.warning("Full name cannot exceed 50 characters");
-      return;
-    }
-
-    if (!validateEmail(formData.email)) {
-      toast.warning("Invalid email address");
-      return;
-    }
-    const passwordError = validatePassword(formData.password);
-    if (passwordError !== null) {
-      toast.warning(passwordError);
-      return;
-    }
-
-    const success = await signUp(
-      formData.fullName,
-      formData.email,
-      formData.password
-    );
-    if (success) {
-      navigate("/");
-    }
+    if (await signUp(name, email, password)) goToApp(navigate, state);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-bg flex items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-6">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors mb-4"
+    <AuthLayout
+      title="Create your account"
+      switchText="Already have one?"
+      switchLabel="Sign in"
+      switchTo="/auth/signin"
+    >
+      <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-6">
+        <Field id="fullName" label="Name" error={errors.name}>
+          <Input
+            {...describeField("fullName", errors.name)}
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+        <Field id="email" label="Email" error={errors.email}>
+          <Input
+            {...describeField("email", errors.email)}
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Field>
+        <Field
+          id="password"
+          label="Password"
+          error={errors.password}
+          hint="At least 8 characters, with upper and lower case letters, a number and a symbol."
         >
-          <ArrowLeft className="h-4 w-4" />
-          Back to home
-        </Link>
-
-        <Card className="border-0 bg-white/5 backdrop-blur-sm shadow-card">
-          <CardHeader className="space-y-1 text-center">
-            <div className="flex justify-center mb-4">
-              <div className="h-12 w-12 rounded-xl bg-gradient-primary flex items-center justify-center shadow-glow">
-                <Link2 className="h-6 w-6 text-white" />
-              </div>
-            </div>
-            <CardTitle className="text-2xl font-bold text-foreground">
-              Create account
-            </CardTitle>
-            <CardDescription className="text-muted-foreground">
-              Sign up to start shortening URLs
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form className="space-y-8" onSubmit={(e) => handleSubmit(e)}>
-              <div className="space-y-2">
-                <Label htmlFor="fullName" className="text-foreground">
-                  Full Name
-                </Label>
-                <Input
-                  id="fullName"
-                  type="text"
-                  placeholder="John Doe"
-                  value={formData.fullName}
-                  onChange={(e) =>
-                    setFormData({ ...formData, fullName: e.target.value })
-                  }
-                  className="bg-white/10 border-white/20 text-foreground placeholder:text-muted-foreground"
-                  required
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="email" className="text-foreground">
-                  Email
-                </Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
-                  className="bg-white/10 border-white/20 text-foreground placeholder:text-muted-foreground"
-                  required
-                />
-              </div>
-
-              <div className="space-y-2 relative">
-                <Label htmlFor="password" className="text-foreground">
-                  Password
-                </Label>
-                <Input
-                  id="password"
-                  type={isPasswordVisible ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={formData.password}
-                  onChange={(e) =>
-                    setFormData({ ...formData, password: e.target.value })
-                  }
-                  className="bg-white/10 border-white/20 text-foreground placeholder:text-muted-foreground"
-                  required
-                />
-                <button
-                  type="button"
-                  className="absolute right-3 top-[30px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                  onClick={() => setIsPasswordVisible(!isPasswordVisible)}
-                >
-                  {isPasswordVisible ? (
-                    <EyeOff className="h-5 w-5" />
-                  ) : (
-                    <Eye className="h-5 w-5" />
-                  )}
-                </button>
-              </div>
-
-              <div className="text-center text-sm flex flex-col gap-4">
-                <Button
-                  type="submit"
-                  variant="gradient"
-                  className="w-1/2 cursor-pointer mx-auto"
-                  disabled={isLoading}
-                >
-                  {isLoading ? "Signing up..." : "Sign Up"}
-                </Button>
-                <Link
-                  to="/auth/signin"
-                  className="text-primary hover:text-primary-glow transition-colors"
-                >
-                  Already have an account? Sign in
-                </Link>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+          <PasswordInput
+            {...describeField("password", errors.password, true)}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </Field>
+        <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+          {isLoading ? "Creating account..." : "Create account"}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 };
 

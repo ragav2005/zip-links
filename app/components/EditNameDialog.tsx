@@ -13,15 +13,12 @@ import {
   DialogTrigger,
 } from "~/components/ui/dialog";
 import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
-import { useAuth } from "~/stores/useAuth";
+import { toastError } from "~/lib/api";
+import { authRequest, useAuth } from "~/stores/useAuth";
 import { toast } from "sonner";
 
-interface EditNameDialogProps {
-  isMobile?: boolean;
-}
-
-const EditNameDialog = ({ isMobile }: EditNameDialogProps) => {
-  const { user, updateUser, token } = useAuth();
+const EditNameDialog = () => {
+  const { user, updateUser } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [newName, setNewName] = useState(user?.name || "");
   const [isLoading, setIsLoading] = useState(false);
@@ -46,28 +43,16 @@ const EditNameDialog = ({ isMobile }: EditNameDialogProps) => {
 
     setIsLoading(true);
     try {
-      const API_BASE_URL = import.meta.env.VITE_NODE_URI;
-
-      const response = await fetch(`${API_BASE_URL}/api/user/update-user`, {
+      await authRequest("/api/user/update-user", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ name: newName.trim() }),
+        body: { name: newName.trim() },
       });
 
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        updateUser({ name: newName.trim() });
-        toast.success("Name updated successfully!");
-        setIsOpen(false);
-      } else {
-        throw new Error(data.message || "Failed to update name");
-      }
-    } catch (error: any) {
-      toast.error(error.message || "Failed to update name");
+      updateUser({ name: newName.trim() });
+      toast.success("Name updated successfully!");
+      setIsOpen(false);
+    } catch (error) {
+      toastError(error, "Failed to update name");
     } finally {
       setIsLoading(false);
     }
@@ -80,36 +65,31 @@ const EditNameDialog = ({ isMobile }: EditNameDialogProps) => {
           className="flex gap-3 cursor-pointer"
           onSelect={(e) => e.preventDefault()}
         >
-          <PenLine /> Edit Name
+          <PenLine /> Edit name
         </DropdownMenuItem>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Edit Name</DialogTitle>
+          <DialogTitle>Edit name</DialogTitle>
           <DialogDescription>
-            Update your display name. This will be visible to others.
+            The name shown on your account.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="name" className="text-right">
-              Name
-            </Label>
-            <Input
-              id="name"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              className="col-span-3"
-              placeholder="Enter your name"
-              disabled={isLoading}
-            />
-          </div>
+        <div className="space-y-2">
+          <Label htmlFor="name">Name</Label>
+          <Input
+            id="name"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleUpdateName()}
+            autoComplete="name"
+            disabled={isLoading}
+          />
         </div>
         <DialogFooter>
           <Button
             type="button"
             variant="outline"
-            className="cursor-pointer"
             onClick={() => setIsOpen(false)}
             disabled={isLoading}
           >
@@ -119,7 +99,6 @@ const EditNameDialog = ({ isMobile }: EditNameDialogProps) => {
             type="button"
             onClick={handleUpdateName}
             disabled={isLoading}
-            className="cursor-pointer"
           >
             {isLoading ? "Saving..." : "Save changes"}
           </Button>

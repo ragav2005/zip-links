@@ -13,7 +13,8 @@ import {
   DialogTrigger,
 } from "~/components/ui/dialog";
 import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
-import { useAuth } from "~/stores/useAuth";
+import { toastError } from "~/lib/api";
+import { authRequest, useAuth } from "~/stores/useAuth";
 import { toast } from "sonner";
 import {
   imageToBase64,
@@ -21,12 +22,8 @@ import {
   isValidFileSize,
 } from "~/lib/imageUtils";
 
-interface UpdateAvatarDialogProps {
-  isMobile?: boolean;
-}
-
-const UpdateAvatarDialog = ({ isMobile }: UpdateAvatarDialogProps) => {
-  const { user, updateUser, token } = useAuth();
+const UpdateAvatarDialog = () => {
+  const { user, updateUser } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -62,30 +59,18 @@ const UpdateAvatarDialog = ({ isMobile }: UpdateAvatarDialogProps) => {
     try {
       const base64Image = await imageToBase64(selectedFile);
 
-      const API_BASE_URL = import.meta.env.VITE_NODE_URI;
-
-      const response = await fetch(`${API_BASE_URL}/api/user/update-user`, {
+      const updatedUser = await authRequest<{ avatar: string }>("/api/user/update-user", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ avatar: base64Image }),
+        body: { avatar: base64Image },
       });
 
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        updateUser({ avatar: data.data.avatar });
-        toast.success("Avatar updated successfully!");
-        setIsOpen(false);
-        setSelectedFile(null);
-        setPreviewUrl(null);
-      } else {
-        throw new Error(data.message || "Failed to update avatar");
-      }
-    } catch (error: any) {
-      toast.error(error.message || "Failed to update avatar");
+      updateUser({ avatar: updatedUser.avatar });
+      toast.success("Avatar updated successfully!");
+      setIsOpen(false);
+      setSelectedFile(null);
+      setPreviewUrl(null);
+    } catch (error) {
+      toastError(error, "Failed to update avatar");
     } finally {
       setIsLoading(false);
     }
@@ -104,38 +89,33 @@ const UpdateAvatarDialog = ({ isMobile }: UpdateAvatarDialogProps) => {
           className="flex gap-3 cursor-pointer"
           onSelect={(e) => e.preventDefault()}
         >
-          <CircleUserRound /> Update Avatar
+          <CircleUserRound /> Change photo
         </DropdownMenuItem>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Update Avatar</DialogTitle>
+          <DialogTitle>Change photo</DialogTitle>
           <DialogDescription>
-            Upload a new profile picture. Supported formats: JPEG, PNG(max 5MB).
+            JPEG or PNG, up to 5 MB.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="avatar" className="text-right">
-              Image
-            </Label>
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="avatar">Photo</Label>
             <Input
               id="avatar"
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg"
               onChange={handleFileSelect}
-              className="col-span-3"
               disabled={isLoading}
             />
           </div>
           {previewUrl && (
-            <div className="flex justify-center">
-              <img
-                src={previewUrl}
-                alt="Avatar preview"
-                className="w-24 h-24 rounded-full object-cover border-2 border-primary/20"
-              />
-            </div>
+            <img
+              src={previewUrl}
+              alt="Preview of your new photo"
+              className="size-24 rounded-full object-cover"
+            />
           )}
         </div>
         <DialogFooter>
@@ -143,7 +123,6 @@ const UpdateAvatarDialog = ({ isMobile }: UpdateAvatarDialogProps) => {
             type="button"
             variant="outline"
             onClick={handleCancel}
-            className="cursor-pointer"
             disabled={isLoading}
           >
             Cancel
@@ -151,7 +130,6 @@ const UpdateAvatarDialog = ({ isMobile }: UpdateAvatarDialogProps) => {
           <Button
             type="button"
             onClick={handleUpdateAvatar}
-            className="cursor-pointer"
             disabled={isLoading || !selectedFile}
           >
             {isLoading ? "Uploading..." : "Upload"}

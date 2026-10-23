@@ -1,171 +1,144 @@
+import { getCode, getData } from "country-list";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import {
+  useState,
+  type Dispatch,
+  type FormEvent,
+  type SetStateAction,
+} from "react";
+import { toast } from "sonner";
 import { Combobox } from "~/components/ComboBox";
+import Field, { describeField } from "~/components/Field";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "~/components/ui/dialog";
-import { getData, getCode } from "country-list";
-import { toast } from "sonner";
-import { getSiteConfig, isValidUrl } from "~/lib/utils";
-import { useAuth } from "~/stores/useAuth";
+import { Input } from "~/components/ui/input";
+import { toastError } from "~/lib/api";
+import { isValidUrl } from "~/lib/utils";
+import { authRequest } from "~/stores/useAuth";
 import type ShortenedUrl from "~/types/ShortenedUrl";
+import type { geoRule } from "~/types/ShortenedUrl";
 
 interface Props {
-  id: string;
-  children: React.ReactNode;
-  setGeoRules: React.Dispatch<React.SetStateAction<ShortenedUrl[]>>;
-  setRefreshFlag: React.Dispatch<React.SetStateAction<number>>;
+  linkId: string;
+  usedCodes: string[];
+  setGeoLinks: Dispatch<SetStateAction<ShortenedUrl[]>>;
+  onChange: () => void;
 }
 
 const countryList = getData();
 
 const NewCountryRuleDialog = ({
-  children,
-  id,
-  setGeoRules,
-  setRefreshFlag,
+  linkId,
+  usedCodes,
+  setGeoLinks,
+  onChange,
 }: Props) => {
-  const { API_BASE_URL } = getSiteConfig();
-  const { token } = useAuth();
   const [open, setOpen] = useState(false);
   const [country, setCountry] = useState("");
   const [destinationUrl, setDestinationUrl] = useState("");
-  const [isCreating, setIsCreating] = useState(false);
+  const [errors, setErrors] = useState<{ country?: string; url?: string }>({});
+  const [isSaving, setIsSaving] = useState(false);
 
-  const validate = () => {
-    if (!country) {
-      toast.error("Please select a country");
-      return;
-    }
-    if (!destinationUrl || destinationUrl.trim() === "") {
-      toast.error("Destination URL cannot be empty");
-      return;
-    }
-    if (!isValidUrl(destinationUrl)) {
-      toast.error("Invalid destination URL");
-      return;
-    }
-  };
-
-  const handleCreateRule = async () => {
-    validate();
-    setIsCreating(true);
-    const body = {
-      country: country,
-      countryCode: getCode(country),
-      destinationUrl: destinationUrl,
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const nextErrors = {
+      country: country ? undefined : "choose a country",
+      url: isValidUrl(destinationUrl)
+        ? undefined
+        : "enter a full link, like example.in/page",
     };
+    setErrors(nextErrors);
+    if (nextErrors.country || nextErrors.url) return;
+
+    setIsSaving(true);
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/url/${id}/add-geo-rule`,
+      const geoRules = await authRequest<geoRule[]>(
+        `/api/url/${linkId}/add-geo-rule`,
         {
           method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(body),
+          body: { country, countryCode: getCode(country), destinationUrl },
         }
       );
-      const data = await response.json();
-      if (response.ok && data.success) {
-        toast.success("Country rule created successfully!");
-        setCountry("");
-        setDestinationUrl("");
-        setGeoRules((prev) =>
-          prev.map((rule) =>
-            rule._id === id ? { ...rule, geoRules: data.data } : rule
-          )
-        );
-        setRefreshFlag((prev) => prev + 1);
-        setOpen(false);
-      } else {
-        throw new Error(data.message || "Error creating country rule");
-      }
-    } catch (err: Error | any) {
-      console.error(err);
-      toast.error(err.message || "Error creating country rule");
+      setGeoLinks((prev) =>
+        prev.map((link) => (link._id === linkId ? { ...link, geoRules } : link))
+      );
+      onChange();
+      setOpen(false);
+      setCountry("");
+      setDestinationUrl("");
+      toast.success(`${country} added`);
+    } catch (err) {
+      toastError(err, "Could not add the country");
     } finally {
-      setIsCreating(false);
+      setIsSaving(false);
     }
   };
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        setErrors({});
+      }}
+    >
       <DialogTrigger asChild>
-        <Button
-          variant="glass"
-          size="sm"
-          className="border-white/20 cursor-pointer"
-          onClick={() => {}}
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {children}
+        <Button variant="outline" size="sm">
+          <Plus />
+          Add a country
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[600px] w-[95vw] max-h-[90vh] overflow-y-auto bg-card/95 backdrop-blur-xl border-white/20 shadow-2xl">
-        <DialogHeader className="pb-4 sm:pb-6">
-          <DialogTitle className="text-xl sm:text-2xl font-bold bg-gradient-primary bg-clip-text text-transparent flex items-center gap-2 sm:gap-3">
-            <span className="leading-tight">Add Country Rule</span>
-          </DialogTitle>
-          <DialogDescription className="text-muted-foreground text-sm text-left">
-            Create a location-based redirect rule for a specific country
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add a country</DialogTitle>
+          <DialogDescription>
+            Visitors from this country will go to the page you choose.
           </DialogDescription>
         </DialogHeader>
-
-        <div className="space-y-4 sm:space-y-6">
-          <div className="space-y-4 sm:space-y-5">
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground flex items-center gap-1">
-                Country <span className="text-red-400">*</span>
-              </label>
-              <Combobox
-                value={country}
-                setValue={setCountry}
-                options={countryList}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground flex items-center gap-1">
-                Destination URL <span className="text-red-400">*</span>
-              </label>
-              <Input
-                placeholder="https://example.com/country-specific-page"
-                value={destinationUrl}
-                onChange={(e) => setDestinationUrl(e.target.value)}
-                className="bg-white/5 border-white/10 text-foreground placeholder:text-muted-foreground/60 focus:border-primary/50 transition-colors h-11 sm:h-12 text-base"
-              />
-              <p className="text-xs text-muted-foreground">
-                Users from the selected country will be redirected to this URL
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end pt-4 border-t border-white/10">
+        <form onSubmit={handleSubmit} noValidate className="space-y-5">
+          <Field id="rule-country" label="Country" error={errors.country}>
+            <Combobox
+              id="rule-country"
+              value={country}
+              setValue={setCountry}
+              options={countryList.filter(
+                ({ code }) => !usedCodes.includes(code)
+              )}
+            />
+          </Field>
+          <Field id="rule-url" label="Send them to" error={errors.url}>
+            <Input
+              {...describeField("rule-url", errors.url)}
+              value={destinationUrl}
+              onChange={(e) => setDestinationUrl(e.target.value)}
+              inputMode="url"
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="https://example.in/page"
+            />
+          </Field>
+          <DialogFooter>
             <Button
-              onClick={() => setOpen(false)}
+              type="button"
               variant="outline"
-              className="border-white/20 hover:bg-white/5 transition-colors px-6 cursor-pointer w-full sm:w-auto order-2 sm:order-1"
+              onClick={() => setOpen(false)}
             >
               Cancel
             </Button>
-            <Button
-              onClick={handleCreateRule}
-              variant="gradient"
-              className="px-6 shadow-lg hover:shadow-xl transition-all duration-200 cursor-pointer w-full sm:w-auto order-1 sm:order-2"
-              disabled={isCreating}
-            >
-              {isCreating ? "Creating..." : "Create Rule"}
+            <Button type="submit" disabled={isSaving}>
+              {isSaving ? "Adding..." : "Add country"}
             </Button>
-          </div>
-        </div>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
